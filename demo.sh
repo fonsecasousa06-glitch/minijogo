@@ -82,7 +82,7 @@ mudar() {
         clear
         printf "%s\n" "${mapa[@]}"
         echo ""
-        printf "[Setas] Mover|[Q] Sair|[E] Interagir|[1-5] Usar item"
+        printf "[R] Menu"
         drawin
         dvida
 }
@@ -165,6 +165,7 @@ local oy=$py
                                         "sala4.txt:39,4") mudar "sala3.txt" 39 1; return ;;
                                         "death.txt:6,13") exit 0 ;;
                                         "death.txt:19,6") vida=$mvida; mudar "sala1.txt" 6 2; return ;;
+					"winner.txt:17,3") exit 0 ;;
                                 esac
                                 ;;
                 esac
@@ -292,8 +293,6 @@ usar() {
             esac ;;
 
         "Papel")
-            unset 'inven[$idx]'
-            drawin
             msg "Está escrito: 'com o F algumas paredes se tornam ar'" ;;
 
         "Pedra estranha")
@@ -308,7 +307,9 @@ usar() {
             ;;
 
         "Fim")
-                msg "Obrigado por jogar S2"
+                mudar "winner.txt" 17 3
+		unset 'inven[$idx]'
+		drawin
     esac
 }
 
@@ -392,6 +393,8 @@ do
                                 mudar "sala1.txt" 6 2
                                 msg "Ih lá vamos nós!"
                                 continue;;
+			"winner.txt:17,6")
+				break;;
                         esac
                         ;;
 
