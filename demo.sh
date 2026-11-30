@@ -8,6 +8,12 @@ sala="sala1.txt"
 inven=()
 vida=15
 mvida=15
+declare -A rmse
+ex=()
+ey=()
+evida=()
+etipo=()
+enemie="◆"
 declare -A rmsv
 dx=0
 dy=1
@@ -28,6 +34,39 @@ inl() {
         esac
 }
 
+innl(){
+
+	ex=()
+	ey=()
+	evida=()
+	etipo=()
+
+	if [[ "${rmse[$sala]}" == "limpa" ]]; then
+		return
+	fi
+
+	if [[ -n "${rmse[$sala]}" ]]; then
+		while IFS=: read -r x y hp tipo; do
+			[[ -z "$x" ]] && continue
+			ex+=("$x")
+			ey+=("$y")
+			evida+=("$hp")
+			etipo+=("$tipo")
+		done <<< "${rmse[$sala]}"
+		return
+	fi
+
+	case "$sala" in
+
+		"sala4.txt")
+			ex=(2)
+			ey=(2)
+			evida=(8)
+			etipo=("Corpo em decomposição")
+			;;
+	esac
+
+}
 
 drawin(){
 
@@ -67,6 +106,19 @@ mudar() {
 
         rmsv["$sala"]=$(printf "%s\n" "${mapa[@]}")
 
+	local dadosini=""
+	for i in "${!ex[@]}"; do
+		if ((evida[i] > 0 )); then
+			dadosini+="${ex[$i]}:${ey[$i]}:${evida[$i]}:${etipo[$i]}"$'\n'
+		fi
+	done
+
+	if [[ -z "$dadosini" ]]; then
+		rmse["$sala"]="limpa"
+	else
+		rmse["$sala"]="$dadosini"
+	fi
+
         sala="$1"
 
         if [[ -n "${rmsv[$sala]}" ]]; then
@@ -79,12 +131,21 @@ mudar() {
         py=$3
         limsg=$(( ${#mapa[@]} + 2 ))
 
+	innl
+
         clear
         printf "%s\n" "${mapa[@]}"
         echo ""
         printf "[R] Menu"
         drawin
         dvida
+
+	for i in "${!ex[@]}"; do
+		if (( evida[i] > 0 )); then
+			tput cup "${ey[$i]}" "${ex[$i]}"
+			echo -n "$enemie"
+		fi
+	done
 }
 
 tra() {
@@ -119,6 +180,13 @@ menu() {
         printf "[R] Menu"
         drawin
         dvida
+
+	for i in "${!ex[@]}"; do
+		if (( evida[i] > 0 )); then
+			tput cup "${ey[$i]}" "${ex[$i]}"
+			echo -n "$enemie"
+		fi
+	done
 
 }
 
@@ -313,6 +381,87 @@ usar() {
     esac
 }
 
+visao(){
+
+	local x0=$1
+	local y0=$2
+	local x1=$px
+	local y1=$py
+
+	local dx=$(( x1 - x0 ))
+	local dy=$(( y1 - y0 ))
+	local absdx=${dx#-}
+	local absdy=${dy#-}
+
+	local passos=$(( absdx > absdy ? absdx : absdy ))
+	(( passos == 0 )) && return 0
+
+	for (( p=1; p<passos; p++ )); do
+		local tx=$(( x0 + (dx * p) / passos ))
+		local ty=$(( y0 + (dy * p) / passos ))
+		local bloco="${mapa[$ty]:$tx:1}"
+
+		case "$bloco" in
+			"@"|":"|"?"|"◇"|"×"|"□"|"|"|"_"|"—"|"/")
+				return 1
+				;;
+		esac
+	done
+
+	return 0
+}
+
+moveri(){
+
+	for i in "${!ex[@]}"; do
+		(( evida[i] <= 0 )) && continue
+
+		local cx=${ex[$i]}
+		local cy=${ey[$i]}
+
+		visao "$cx" "$cy" || continue
+
+		local nex=$cx
+		local ney=$cy
+
+		if (( cx < px )); then ((nex++))
+		elif (( cx > px )); then ((nex--))
+		elif (( cy < py )); then ((ney++))
+		elif (( cy > py )); then ((ney--))
+		fi
+
+		if (( nex == px &&  ney == py )); then
+			msg "Um ${etipo[$i]} bloquea o caminho!"
+			#colocar a função rpg aqui
+			continue
+		fi
+
+		local ocupado=0
+		for j in "${!ex[@]}"; do
+			if (( i != j && evida[j] > 0 && ex[j] == nex && ey[j] == ney )); then
+				ocupado=1
+				break
+			fi
+		done
+		(( ocupado == 1 )) && continue
+
+		local dest="${mapa[$ney]:$nex:1}"
+		case "$dest" in
+			"!"|"."|"@"|":"|"?"|"#"|"◇"|"×"|"□"|"|"|"_"|"—"|"/")
+				;;
+			*)
+				tput cup $cy $cx
+				echo -n "${mapa[$cy]:$cx:1}"
+
+				ex[$i]=$nex
+				ey[$i]=$ney
+				tput cup $ney $nex
+				echo -n "$enemie"
+				;;
+		esac
+	done
+}
+
 clear
 printf "%s\n" "${mapa[@]}"
 echo " "
@@ -406,4 +555,6 @@ do
                         px=$newx
                         py=$newy
         esac
+
+	moveri
 done
