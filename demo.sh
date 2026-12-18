@@ -19,9 +19,12 @@ dx=0
 dy=1
 limsg=$(( ${#mapa[@]} + 2 ))
 
+mpv --no-video --loop=inf --volume=70 --really-quiet novamusicadefundo+1.wav < /dev/null > /dev/null 2>&1 &
+MPV_PID=$!
+
 tput civis
 stty -echo
-trap "stty -echo; tput cnorm; clear; exit" INT TERM EXIT
+trap "kill $MPV_PID 2>/dev/null; stty -echo; tput cnorm; clear; exit" INT TERM EXIT
 
 inl() {
         case "$sala:$1,$2" in
